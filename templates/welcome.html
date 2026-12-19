@@ -1,0 +1,119 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Flask Cloudflare Health</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #101827, #243b55);
+            color: white;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 650px;
+            padding: 40px 25px;
+            background: rgba(255,255,255,0.08);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 18px;
+            text-align: center;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.25);
+        }
+
+        h1 {
+            font-size: 30px;
+            margin-bottom: 15px;
+        }
+
+        .subtitle {
+            color: #b8c7d9;
+            line-height: 1.6;
+            margin-bottom: 30px;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 10px 20px;
+            border-radius: 25px;
+            background: #123d2c;
+            color: #65f0a4;
+            margin-bottom: 30px;
+        }
+
+        .links {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        a {
+            display: block;
+            padding: 14px;
+            border-radius: 9px;
+            text-decoration: none;
+            color: white;
+            background: #2563eb;
+            transition: 0.2s;
+        }
+
+        a:hover {
+            background: #1d4ed8;
+            transform: translateY(-2px);
+        }
+
+        footer {
+            margin-top: 30px;
+            color: #91a1b5;
+            font-size: 13px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Welcome!</h1>
+
+        <p class="subtitle">
+            Flask Cloudflare Health Server
+            <br>
+            Running on Android Termux
+        </p>
+
+        <div class="status">
+            ● Application is Running
+        </div>
+
+        <div class="links">
+
+            <a href="/health">
+                Check Application Health
+            </a>
+
+        </div>
+
+        <footer>
+            Powered by Python Flask & Cloudflare Tunnel
+        </footer>
+
+    </div>
+
+</body>
+</html>
