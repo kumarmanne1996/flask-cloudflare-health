@@ -9,7 +9,7 @@ app = Flask(__name__)
 def health():
     return jsonify({
         "status": "success",
-        "message": "Flask application is running",
+        "message": "Kumar's Flask application is running",
         "timestamp": datetime.now(timezone.utc).isoformat()
     }), 200
 
