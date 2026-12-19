@@ -1,4 +1,6 @@
 # flask-cloudflare-health
+https://chatgpt.com/share/6b26b86c-99a4-83ec-b6be-1428ca588c1d
+
 health app for android termux
 GitHub + Flask + Cloudflare Tunnel + Android Termux
 The simplest architecture is to keep all application logic and shell scripts in GitHub, while Termux acts as an independent runtime environment.
