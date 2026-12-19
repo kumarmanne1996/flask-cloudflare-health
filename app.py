@@ -5,6 +5,10 @@ from datetime import datetime, timezone, timedelta
 
 app = Flask(__name__)
 
+@app.route("/", methods=["GET"])
+def welcome():
+    return render_template("welcome.html")
+
 
 @app.route("/health", methods=["GET"])
 def health():
