@@ -1,16 +1,19 @@
 
 from flask import Flask, jsonify
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
 
 app = Flask(__name__)
 
 
 @app.route("/health", methods=["GET"])
 def health():
+    ist_iso = datetime.now(timezone.utc).astimezone(ZoneInfo("Asia/Kolkata")).isoformat()
     return jsonify({
         "status": "success",
         "message": "Kumar's Flask application is running",
-        "timestamp": datetime.now(timezone.utc).isoformat()
+        "timestamp": ist_iso
     }), 200
 
 
