@@ -15,7 +15,7 @@ from requests_toolbelt.multipart.encoder import (
     MultipartEncoderMonitor
 )
 
-DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/Downloads")
+DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/storage/downloads/Transmission")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
 TORRENT_HISTORY = Path(__file__).parent / "torrent_history.json"
 
