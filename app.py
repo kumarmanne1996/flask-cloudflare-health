@@ -16,7 +16,7 @@ def health():
     ist_iso = datetime.now(timezone.utc).astimezone(ist).isoformat()
     return jsonify({
         "status": "success",
-        "message": "Prasad's  Flask application is running",
+        "message": "Durga Prasad's   Flask application is running",
         "timestamp": ist_iso
     }), 200
 
