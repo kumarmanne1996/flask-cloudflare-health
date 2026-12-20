@@ -16,7 +16,7 @@ DOWNLOAD_DIR = Path("/home/Downloads")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
 TORRENT_HISTORY = Path(__file__).parent / "torrent_history.json"
 
-IST = ZoneInfo("Asia/Kolkata")
+IST = timezone(timedelta(hours=5, minutes=30))
 
 GOFILE_API = "https://upload.gofile.io/uploadFile"
 
