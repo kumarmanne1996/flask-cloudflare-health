@@ -252,9 +252,13 @@ def torrents():
         torrent_list = []
         error = str(e)
 
+    movies = load_movies()
+
     return render_template(
         "torrents.html",
         torrents=torrent_list,
+        movies=movies,
+        upload_running=upload_lock.locked(),
         error=error
     )
 
