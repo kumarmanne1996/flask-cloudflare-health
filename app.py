@@ -11,7 +11,7 @@ import shutil
 import requests
 from zoneinfo import ZoneInfo
 
-DOWNLOAD_DIR = Path("/home/Downloads")
+DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/Downloads")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
 TORRENT_HISTORY = Path(__file__).parent / "torrent_history.json"
 
