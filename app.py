@@ -10,6 +10,7 @@ import threading
 import shutil
 import requests
 
+
 DOWNLOAD_DIR = Path("/home/Downloads")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
 TORRENT_HISTORY = Path(__file__).parent / "torrent_history.json"
