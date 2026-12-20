@@ -1,0 +1,236 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>Transmission Manager</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f9;
+            margin: 25px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+        }
+
+        .add-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 25px;
+        }
+
+        input[type=text] {
+            width: 75%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 10px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .add-btn {
+            background: #198754;
+            color: white;
+        }
+
+        .delete-btn {
+            background: #dc3545;
+            color: white;
+            white-space: nowrap;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            font-size: 13px;
+        }
+
+        th, td {
+            padding: 12px 8px;
+            border-bottom: 1px solid #ddd;
+            text-align: left;
+        }
+
+        th {
+            background: #343a40;
+            color: white;
+        }
+
+        tr:hover {
+            background: #f1f1f1;
+        }
+
+        .progress {
+            background: #ddd;
+            height: 8px;
+            width: 80px;
+            border-radius: 5px;
+            overflow: hidden;
+        }
+
+        .progress-bar {
+            background: #198754;
+            height: 100%;
+        }
+
+        .success {
+            color: green;
+            margin-bottom: 10px;
+        }
+
+        .error {
+            color: red;
+            margin-bottom: 10px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Transmission Torrent Manager</h2>
+
+    <div class="add-box">
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% for category, message in messages %}
+                <div class="{{ category }}">{{ message }}</div>
+            {% endfor %}
+        {% endwith %}
+
+        {% if error %}
+            <p class="error">{{ error }}</p>
+        {% endif %}
+
+        <form method="POST" action="{{ url_for('add_torrent') }}">
+
+            <input
+                type="text"
+                name="magnet_link"
+                placeholder="Paste magnet link here..."
+                required
+            >
+
+            <button type="submit" class="add-btn">
+                Add Torrent
+            </button>
+
+        </form>
+
+    </div>
+
+    <h3>Active Torrents</h3>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Progress</th>
+                    <th>Downloaded</th>
+                    <th>ETA</th>
+                    <th>Upload</th>
+                    <th>Download</th>
+                    <th>Ratio</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for torrent in torrents %}
+
+                <tr>
+                    <td>{{ torrent.id }}</td>
+
+                    <td>{{ torrent.name }}</td>
+
+                    <td>
+                        {{ torrent.done }}
+
+                        <div class="progress">
+                            <div
+                                class="progress-bar"
+                                style="width: {{ torrent.done|replace('%', '')|float }}%"
+                            ></div>
+                        </div>
+                    </td>
+
+                    <td>{{ torrent.have }}</td>
+
+                    <td>{{ torrent.eta }}</td>
+
+                    <td>{{ torrent.upload }}</td>
+
+                    <td>{{ torrent.download }}</td>
+
+                    <td>{{ torrent.ratio }}</td>
+
+                    <td>{{ torrent.status }}</td>
+
+                    <td>
+                        <form
+                            method="POST"
+                            action="{{ url_for('delete_torrent', torrent_id=torrent.id) }}"
+                            onsubmit="return confirm('Delete this torrent AND all downloaded data?');"
+                        >
+                            <button type="submit" class="delete-btn">
+                                Delete
+                            </button>
+                        </form>
+                    </td>
+
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="10">No torrents found.</td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<script>
+    // Refresh torrent progress every 10 seconds.
+    setTimeout(function () {
+        window.location.reload();
+    }, 10000);
+</script>
+
+</body>
+</html>
