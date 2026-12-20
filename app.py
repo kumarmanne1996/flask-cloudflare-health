@@ -5,7 +5,23 @@ import subprocess
 import json
 import re
 from pathlib import Path
+import os
+import threading
+import shutil
+import requests
+
+DOWNLOAD_DIR = Path("/home/Downloads")
+MOVIES_FILE = Path(__file__).parent / "movies.json"
 TORRENT_HISTORY = Path(__file__).parent / "torrent_history.json"
+
+IST = ZoneInfo("Asia/Kolkata")
+
+GOFILE_API = "https://upload.gofile.io/uploadFile"
+
+upload_lock = threading.Lock()
+json_lock = threading.Lock()
+
+####################################TORRENT DOWNLOAD METHODS###################################
 def run_transmission(*args):
     """Execute transmission-remote safely."""
     result = subprocess.run(
@@ -70,6 +86,145 @@ def get_torrents():
 
     return torrents
 
+#############################GO FILE METHODS###########################################
+def load_movies():
+    if not MOVIES_FILE.exists():
+        return []
+
+    try:
+        with MOVIES_FILE.open("r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except (OSError, json.JSONDecodeError):
+        return []
+
+
+def save_movies(movies):
+    temp_file = MOVIES_FILE.with_suffix(".tmp")
+
+    with temp_file.open("w", encoding="utf-8") as f:
+        json.dump(movies, f, indent=2)
+
+    temp_file.replace(MOVIES_FILE)
+
+
+def update_movie(filename, **updates):
+    with json_lock:
+        movies = load_movies()
+
+        for movie in movies:
+            if movie.get("file_name") == filename:
+                movie.update(updates)
+                break
+        else:
+            movies.append({
+                "file_name": filename,
+                **updates
+            })
+
+        save_movies(movies)
+
+
+def upload_to_gofile(file_path):
+    """
+    Upload one file to GoFile.
+    Return metadata only after a successful API response.
+    """
+
+    with open(file_path, "rb") as file_handle:
+        response = requests.post(
+            GOFILE_API,
+            files={"file": file_handle},
+            timeout=(30, 3600)
+        )
+
+    response.raise_for_status()
+
+    data = response.json()
+
+    if data.get("status") != "ok":
+        raise RuntimeError(
+            data.get("message", "GoFile upload failed")
+        )
+
+    file_data = data.get("data", {})
+
+    link = (
+        file_data.get("downloadPage")
+        or file_data.get("link")
+    )
+
+    if not link:
+        raise RuntimeError("GoFile did not return a download URL")
+
+    return {
+        "file_name": file_data.get("name") or file_path.name,
+        "size_bytes": file_data.get("size", file_path.stat().st_size),
+        "link": link
+    }
+
+
+def process_mkv_files():
+    """
+    Upload MKV files from Downloads.
+    Delete local files only after successful upload
+    and successful metadata persistence.
+    """
+
+    if not upload_lock.acquire(blocking=False):
+        return
+
+    try:
+        DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+        for file_path in list(DOWNLOAD_DIR.rglob("*.mkv")):
+
+            if not file_path.is_file():
+                continue
+
+            filename = file_path.name
+
+            try:
+                update_movie(
+                    filename,
+                    status="Uploading",
+                    progress=0,
+                    updated_at=datetime.now(IST).isoformat()
+                )
+
+                result = upload_to_gofile(file_path)
+
+                size_gb = round(
+                    result["size_bytes"] / (1024 ** 3), 2
+                )
+
+                # Persist successful upload before deleting the file.
+                update_movie(
+                    filename,
+                    file_name=result["file_name"],
+                    size_bytes=result["size_bytes"],
+                    size_gb=size_gb,
+                    link=result["link"],
+                    progress=100,
+                    status="Completed",
+                    date_ist=datetime.now(IST).isoformat()
+                )
+
+                # Delete only after successful API upload and JSON save.
+                file_path.unlink()
+
+            except Exception as e:
+                update_movie(
+                    filename,
+                    status="Failed",
+                    error=str(e),
+                    progress=0,
+                    updated_at=datetime.now(IST).isoformat()
+                )
+
+    finally:
+        upload_lock.release()
+        
 app = Flask(__name__)
 app.secret_key = "replace-with-a-long-random-secret-key"
 
@@ -149,6 +304,52 @@ def delete_torrent(torrent_id):
         flash(f"Failed to delete torrent: {e}", "error")
 
     return redirect(url_for("torrents"))
+
+@app.route("/gofile/upload", methods=["POST"])
+def gofile_upload():
+    if not upload_lock.locked():
+        thread = threading.Thread(
+            target=process_mkv_files,
+            daemon=True
+        )
+        thread.start()
+
+        flash("GoFile upload processing started.", "success")
+    else:
+        flash("An upload process is already running.", "error")
+
+    return redirect(url_for("torrents"))
+
+
+@app.route("/gofile/resubmit", methods=["POST"])
+def gofile_resubmit():
+    magnet_link = request.form.get("magnet_link", "").strip()
+
+    if not magnet_link.startswith("magnet:?"):
+        flash("Invalid magnet link.", "error")
+        return redirect(url_for("torrents"))
+
+    try:
+        run_transmission("-a", magnet_link)
+
+        history = load_history()
+
+        history.append({
+            "magnet_link": magnet_link,
+            "submitted_at": datetime.now(IST).isoformat(),
+            "torrent_id": None,
+            "resubmitted": True
+        })
+
+        save_history(history)
+
+        flash("Magnet link resubmitted successfully.", "success")
+
+    except Exception as e:
+        flash(f"Resubmission failed: {e}", "error")
+
+    return redirect(url_for("torrents"))
+    
 
 if __name__ == "__main__":
     app.run(
