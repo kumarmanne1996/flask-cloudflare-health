@@ -222,6 +222,147 @@
         </table>
 
     </div>
+    
+<hr style="margin: 35px 0;">
+
+<h3>GoFile Links</h3>
+
+<form method="POST" action="{{ url_for('gofile_upload') }}"
+      style="margin-bottom: 20px;">
+
+    <button type="submit"
+            class="add-btn"
+            {% if upload_running %}disabled{% endif %}>
+
+        {% if upload_running %}
+            Upload In Progress...
+        {% else %}
+            Upload Completed MKV Files to GoFile
+        {% endif %}
+
+    </button>
+
+</form>
+
+<div class="table-wrapper">
+
+<table>
+
+    <thead>
+        <tr>
+            <th>S.No</th>
+            <th>Name</th>
+            <th>Size (GB)</th>
+            <th>Progress</th>
+            <th>Status</th>
+            <th>Date (IST)</th>
+            <th>GoFile Link</th>
+            <th>Resubmit</th>
+        </tr>
+    </thead>
+
+    <tbody>
+
+        {% for movie in movies %}
+
+        <tr>
+
+            <td>{{ loop.index }}</td>
+
+            <td>{{ movie.file_name }}</td>
+
+            <td>{{ movie.size_gb | default(0) }}</td>
+
+            <td>
+                {{ movie.progress | default(0) }}%
+
+                <div class="progress">
+                    <div class="progress-bar"
+                         style="width: {{ movie.progress | default(0) }}%">
+                    </div>
+                </div>
+            </td>
+
+            <td>
+                {% if movie.status == 'Completed' %}
+                    <span style="color:green;">Completed</span>
+                {% elif movie.status == 'Failed' %}
+                    <span style="color:red;">Failed</span>
+                {% elif movie.status == 'Uploading' %}
+                    <span style="color:orange;">Uploading</span>
+                {% else %}
+                    {{ movie.status | default('Pending') }}
+                {% endif %}
+            </td>
+
+            <td>
+                {{ movie.date_ist | default(movie.updated_at | default('-')) }}
+            </td>
+
+            <td>
+                {% if movie.link %}
+                    <a href="{{ movie.link }}"
+                       target="_blank"
+                       rel="noopener noreferrer">
+                        Open GoFile
+                    </a>
+                {% else %}
+                    -
+                {% endif %}
+            </td>
+
+            <td>
+                <button type="button"
+                        class="add-btn"
+                        onclick="resubmitTorrent()">
+                    Resubmit
+                </button>
+            </td>
+
+        </tr>
+
+        {% else %}
+
+        <tr>
+            <td colspan="8">No GoFile records found.</td>
+        </tr>
+
+        {% endfor %}
+
+    </tbody>
+
+</table>
+
+</div>
+
+<script>
+function resubmitTorrent() {
+    const magnet = prompt("Enter the magnet link to resubmit:");
+
+    if (!magnet) {
+        return;
+    }
+
+    if (!magnet.trim().startsWith("magnet:?")) {
+        alert("Invalid magnet link.");
+        return;
+    }
+
+    const form = document.createElement("form");
+    form.method = "POST";
+    form.action = "{{ url_for('gofile_resubmit') }}";
+
+    const input = document.createElement("input");
+    input.type = "hidden";
+    input.name = "magnet_link";
+    input.value = magnet.trim();
+
+    form.appendChild(input);
+    document.body.appendChild(form);
+    form.submit();
+}
+</script>
+
 
 </div>
 
