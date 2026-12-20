@@ -71,6 +71,7 @@ def get_torrents():
     return torrents
 
 app = Flask(__name__)
+app.secret_key = "replace-with-a-long-random-secret-key"
 
 @app.route("/", methods=["GET"])
 def welcome():
