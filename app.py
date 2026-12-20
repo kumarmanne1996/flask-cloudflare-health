@@ -137,12 +137,11 @@ def delete_torrent(torrent_id):
         # Remove torrent and delete its downloaded data.
         run_transmission(
             "-t", str(torrent_id),
-            "-r",
-            "--delete"
+            "-r"
         )
 
         flash(
-            f"Torrent {torrent_id} and its downloaded data removed.",
+            f"Torrent {torrent_id}  removed.",
             "success"
         )
 
