@@ -9,6 +9,7 @@ import os
 import threading
 import shutil
 import requests
+from zoneinfo import ZoneInfo
 
 
 DOWNLOAD_DIR = Path("/home/Downloads")
