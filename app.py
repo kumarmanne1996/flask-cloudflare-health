@@ -10,6 +10,10 @@ import threading
 import shutil
 import requests
 from zoneinfo import ZoneInfo
+from requests_toolbelt.multipart.encoder import (
+    MultipartEncoder,
+    MultipartEncoderMonitor
+)
 
 DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/Downloads")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
@@ -128,14 +132,35 @@ def update_movie(filename, **updates):
 
 def upload_to_gofile(file_path):
     """
-    Upload one file to GoFile.
-    Return metadata only after a successful API response.
+    Stream file upload to GoFile.
+    Uses low memory regardless of file size.
     """
 
+    file_size = file_path.stat().st_size
+
     with open(file_path, "rb") as file_handle:
+
+        encoder = MultipartEncoder(
+            fields={
+                "file": (
+                    file_path.name,
+                    file_handle,
+                    "application/octet-stream"
+                )
+            }
+        )
+
+        monitor = MultipartEncoderMonitor(
+            encoder,
+            lambda monitor: None
+        )
+
         response = requests.post(
             GOFILE_API,
-            files={"file": file_handle},
+            data=monitor,
+            headers={
+                "Content-Type": monitor.content_type
+            },
             timeout=(30, 3600)
         )
 
@@ -156,11 +181,13 @@ def upload_to_gofile(file_path):
     )
 
     if not link:
-        raise RuntimeError("GoFile did not return a download URL")
+        raise RuntimeError(
+            "GoFile did not return a download URL"
+        )
 
     return {
         "file_name": file_data.get("name") or file_path.name,
-        "size_bytes": file_data.get("size", file_path.stat().st_size),
+        "size_bytes": file_data.get("size", file_size),
         "link": link
     }
 
