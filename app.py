@@ -131,13 +131,13 @@ def update_movie(filename, **updates):
         save_movies(movies)
 
 
-def upload_to_gofile(file_path):
+def upload_to_gofile(file_path, progress_callback=None):
     """
-    Stream file upload to GoFile.
-    Uses low memory regardless of file size.
+    Stream file upload to GoFile and report upload progress.
     """
 
     file_size = file_path.stat().st_size
+    last_percent = -1
 
     with open(file_path, "rb") as file_handle:
 
@@ -151,9 +151,24 @@ def upload_to_gofile(file_path):
             }
         )
 
+        def update_progress(monitor):
+            nonlocal last_percent
+
+            if monitor.len:
+                percent = min(
+                    99,
+                    int((monitor.bytes_read / monitor.len) * 100)
+                )
+
+                if percent != last_percent:
+                    last_percent = percent
+
+                    if progress_callback:
+                        progress_callback(percent)
+
         monitor = MultipartEncoderMonitor(
             encoder,
-            lambda monitor: None
+            update_progress
         )
 
         response = requests.post(
@@ -192,13 +207,7 @@ def upload_to_gofile(file_path):
         "link": link
     }
 
-
 def process_mkv_files():
-    """
-    Upload MKV files from Downloads.
-    Delete local files only after successful upload
-    and successful metadata persistence.
-    """
 
     if not upload_lock.acquire(blocking=False):
         return
@@ -221,13 +230,23 @@ def process_mkv_files():
                     updated_at=datetime.now(IST).isoformat()
                 )
 
-                result = upload_to_gofile(file_path)
+                def progress_callback(percent):
+                    update_movie(
+                        filename,
+                        status="Uploading",
+                        progress=percent,
+                        updated_at=datetime.now(IST).isoformat()
+                    )
+
+                result = upload_to_gofile(
+                    file_path,
+                    progress_callback=progress_callback
+                )
 
                 size_gb = round(
                     result["size_bytes"] / (1024 ** 3), 2
                 )
 
-                # Persist successful upload before deleting the file.
                 update_movie(
                     filename,
                     file_name=result["file_name"],
@@ -239,7 +258,6 @@ def process_mkv_files():
                     date_ist=datetime.now(IST).isoformat()
                 )
 
-                # Delete only after successful API upload and JSON save.
                 file_path.unlink()
 
             except Exception as e:
@@ -355,6 +373,14 @@ def gofile_upload():
     return redirect(url_for("torrents"))
 
 
+@app.route("/gofile/status", methods=["GET"])
+def gofile_status():
+
+    return jsonify({
+        "upload_running": upload_lock.locked(),
+        "movies": load_movies()
+    })
+    
 @app.route("/gofile/resubmit", methods=["POST"])
 def gofile_resubmit():
     magnet_link = request.form.get("magnet_link", "").strip()
