@@ -14,7 +14,7 @@ from requests_toolbelt.multipart.encoder import (
     MultipartEncoder,
     MultipartEncoderMonitor
 )
-from video_stream import video_bp
+from video_stream import video_bp,authenticate
 
 DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/storage/downloads/Transmission")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
