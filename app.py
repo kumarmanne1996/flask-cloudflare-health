@@ -529,6 +529,437 @@ def list_videos(token):
     """
 
     return render_template_string(html, videos=videos)
+
+@app.route("/shaka/<token>")
+def shaka_library(token):
+    authenticate(token)
+
+    videos = []
+
+    if DOWNLOADS_DIR.exists():
+        for file in sorted(DOWNLOADS_DIR.iterdir()):
+            if file.is_file() and file.suffix.lower() in ALLOWED_EXTENSIONS:
+                videos.append({
+                    "name": file.name,
+                    "size": round(file.stat().st_size / (1024 * 1024), 2),
+                    "url": f"/remux/{token}/{file.name}"
+                })
+
+    html = r"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <title>My Shaka Media Player</title>
+
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.16.12/shaka-player.compiled.js"></script>
+
+        <style>
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                padding: 20px;
+                background: #101114;
+                color: #fff;
+                font-family: Arial, sans-serif;
+            }
+
+            .container {
+                max-width: 1050px;
+                margin: auto;
+            }
+
+            h2 {
+                color: #65b5ff;
+            }
+
+            select, button {
+                background: #25272d;
+                color: white;
+                border: 1px solid #444;
+                border-radius: 7px;
+                padding: 12px;
+                font-size: 14px;
+            }
+
+            select {
+                width: 100%;
+                margin: 10px 0;
+            }
+
+            .player-wrapper {
+                position: relative;
+                width: 100%;
+                background: black;
+                border-radius: 10px;
+                overflow: hidden;
+                margin-top: 15px;
+            }
+
+            video {
+                width: 100%;
+                max-height: 70vh;
+                display: block;
+            }
+
+            .controls {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+                margin-top: 15px;
+            }
+
+            .controls select {
+                width: auto;
+                flex: 1;
+                min-width: 130px;
+            }
+
+            .status {
+                color: #aaa;
+                font-size: 13px;
+                margin-top: 12px;
+            }
+
+            .metadata {
+                color: #888;
+                font-size: 12px;
+                margin-top: 10px;
+            }
+
+            .empty {
+                padding: 25px;
+                background: #222;
+                border-radius: 10px;
+                color: #aaa;
+            }
+        </style>
+    </head>
+
+    <body>
+        <div class="container">
+
+            <h2>My Media Library</h2>
+
+            {% if videos %}
+
+            <label for="videoSelect">Choose video</label>
+
+            <select id="videoSelect">
+                <option value="">-- Select video --</option>
+
+                {% for video in videos %}
+                <option value="{{ video.url }}"
+                        data-name="{{ video.name }}">
+                    {{ video.name }} ({{ video.size }} MB)
+                </option>
+                {% endfor %}
+            </select>
+
+            <div class="player-wrapper">
+                <video id="video" controls playsinline preload="metadata"></video>
+            </div>
+
+            <div class="controls">
+
+                <select id="audioSelect">
+                    <option value="">Audio tracks</option>
+                </select>
+
+                <select id="subtitleSelect">
+                    <option value="-1">Subtitles off</option>
+                </select>
+
+                <select id="speedSelect">
+                    <option value="0.5">0.5x</option>
+                    <option value="0.75">0.75x</option>
+                    <option value="1" selected>1x Normal</option>
+                    <option value="1.25">1.25x</option>
+                    <option value="1.5">1.5x</option>
+                    <option value="1.75">1.75x</option>
+                    <option value="2">2x</option>
+                </select>
+
+                <button id="pipButton">Picture in Picture</button>
+                <button id="fullscreenButton">Fullscreen</button>
+
+            </div>
+
+            <div class="status" id="status">
+                Select a video to begin.
+            </div>
+
+            <div class="metadata" id="metadata"></div>
+
+            {% else %}
+
+            <div class="empty">
+                No MKV or MP4 files found in Downloads.
+            </div>
+
+            {% endif %}
+
+        </div>
+
+        <script>
+            const video = document.getElementById("video");
+            const selector = document.getElementById("videoSelect");
+            const status = document.getElementById("status");
+            const metadata = document.getElementById("metadata");
+
+            const audioSelect = document.getElementById("audioSelect");
+            const subtitleSelect = document.getElementById("subtitleSelect");
+            const speedSelect = document.getElementById("speedSelect");
+
+            let player = null;
+            let currentRequest = 0;
+
+            function setStatus(message) {
+                status.textContent = message;
+            }
+
+            async function initializePlayer() {
+                if (!window.shaka) {
+                    setStatus("Shaka Player failed to load. Check internet access.");
+                    return;
+                }
+
+                shaka.polyfill.installAll();
+
+                if (!shaka.Player.isBrowserSupported()) {
+                    setStatus("This browser does not support Shaka Player.");
+                    return;
+                }
+
+                player = new shaka.Player();
+                await player.attach(video);
+
+                player.addEventListener("error", event => {
+                    setStatus("Playback error: " +
+                        (event.detail?.message || event.detail?.code || "Unknown"));
+                });
+
+                player.addEventListener("trackschanged", updateTracks);
+                player.addEventListener("adaptation", updateTracks);
+            }
+
+            function resetTracks() {
+                audioSelect.innerHTML =
+                    '<option value="">Audio tracks</option>';
+
+                subtitleSelect.innerHTML =
+                    '<option value="-1">Subtitles off</option>';
+            }
+
+            function updateTracks() {
+                if (!player) return;
+
+                resetTracks();
+
+                const tracks = player.getVariantTracks();
+
+                const audioTracks = [];
+
+                for (const track of tracks) {
+                    if (!audioTracks.some(t => t.audioId === track.audioId)) {
+                        audioTracks.push(track);
+                    }
+                }
+
+                audioTracks.forEach(track => {
+                    const option = document.createElement("option");
+                    option.value = track.id;
+                    option.textContent =
+                        track.language + " " +
+                        (track.audioCodec || "") +
+                        (track.channelsCount
+                            ? " · " + track.channelsCount + " channels"
+                            : "");
+
+                    audioSelect.appendChild(option);
+                });
+
+                const textTracks = player.getTextTracks();
+
+                textTracks.forEach(track => {
+                    const option = document.createElement("option");
+                    option.value = track.id;
+                    option.textContent =
+                        track.language + " · " +
+                        (track.kind || "subtitle");
+
+                    subtitleSelect.appendChild(option);
+                });
+            }
+
+            async function prepareAndPlay(url, requestId) {
+                try {
+                    setStatus("Preparing video for playback...");
+
+                    let response;
+
+                    while (true) {
+                        if (requestId !== currentRequest) return;
+
+                        response = await fetch(url);
+
+                        if (response.status === 202) {
+                            setStatus("Remuxing video... Please wait.");
+                            await new Promise(resolve =>
+                                setTimeout(resolve, 3000)
+                            );
+                            continue;
+                        }
+
+                        if (!response.ok) {
+                            throw new Error(
+                                "Remux failed: HTTP " + response.status
+                            );
+                        }
+
+                        break;
+                    }
+
+                    if (requestId !== currentRequest) return;
+
+                    // Use the dedicated byte-range MP4 endpoint.
+                    const playbackUrl = url.replace(
+                        "/remux/",
+                        "/remux-file/"
+                    );
+
+                    setStatus("Loading video...");
+
+                    // Progressive MP4 playback.
+                    // Shaka remains available for DASH/HLS content.
+                    if (player) {
+                        await player.unload();
+                    }
+
+                    video.src = playbackUrl;
+                    video.load();
+
+                    setStatus("Video ready. Press play.");
+
+                    video.play().catch(() => {
+                        setStatus("Video ready. Press play to start.");
+                    });
+
+                } catch (error) {
+                    if (requestId === currentRequest) {
+                        setStatus(error.message);
+                    }
+                }
+            }
+
+            selector?.addEventListener("change", async () => {
+                const url = selector.value;
+
+                currentRequest++;
+
+                video.pause();
+                video.removeAttribute("src");
+                video.load();
+
+                resetTracks();
+                metadata.textContent = "";
+
+                if (!url) {
+                    setStatus("Select a video to begin.");
+                    return;
+                }
+
+                const requestId = currentRequest;
+
+                prepareAndPlay(url, requestId);
+            });
+
+            audioSelect?.addEventListener("change", () => {
+                if (!player || !audioSelect.value) return;
+
+                const track = player.getVariantTracks().find(
+                    t => String(t.id) === audioSelect.value
+                );
+
+                if (track) {
+                    player.selectVariantTrack(track, true);
+                }
+            });
+
+            subtitleSelect?.addEventListener("change", () => {
+                if (!player) return;
+
+                if (subtitleSelect.value === "-1") {
+                    player.setTextTrackVisibility(false);
+                    return;
+                }
+
+                const track = player.getTextTracks().find(
+                    t => String(t.id) === subtitleSelect.value
+                );
+
+                if (track) {
+                    player.selectTextTrack(track);
+                    player.setTextTrackVisibility(true);
+                }
+            });
+
+            speedSelect?.addEventListener("change", () => {
+                video.playbackRate = Number(speedSelect.value);
+            });
+
+            document.getElementById("pipButton")?.addEventListener(
+                "click", async () => {
+                    try {
+                        if (document.pictureInPictureElement) {
+                            await document.exitPictureInPicture();
+                        } else {
+                            await video.requestPictureInPicture();
+                        }
+                    } catch (error) {
+                        setStatus("Picture-in-picture unavailable.");
+                    }
+                }
+            );
+
+            document.getElementById("fullscreenButton")?.addEventListener(
+                "click", async () => {
+                    try {
+                        if (document.fullscreenElement) {
+                            await document.exitFullscreen();
+                        } else {
+                            await video.requestFullscreen();
+                        }
+                    } catch (error) {
+                        setStatus("Fullscreen unavailable.");
+                    }
+                }
+            );
+
+            video.addEventListener("loadedmetadata", () => {
+                metadata.textContent =
+                    video.videoWidth + " × " + video.videoHeight +
+                    " · Duration: " +
+                    (Number.isFinite(video.duration)
+                        ? Math.round(video.duration / 60) + " min"
+                        : "Unknown");
+            });
+
+            initializePlayer().catch(error => {
+                setStatus("Player initialization failed: " + error.message);
+            });
+        </script>
+
+    </body>
+    </html>
+    """
+
+    return render_template_string(html, videos=videos)
     
 
 if __name__ == "__main__":
