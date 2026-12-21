@@ -15,6 +15,8 @@ video_bp = Blueprint("video", __name__)
 
 # Android Downloads folder
 DOWNLOADS_DIR = Path.home() / "storage" / "downloads"/ "movies"
+DOWNLOADS_DIR = Path.home() / "storage" / "downloads"/ "Transmission"
+
 
 # Set this in your Termux environment
 STREAM_TOKEN = "replace-with-a-long-random-secret-key-for-stream-token"
