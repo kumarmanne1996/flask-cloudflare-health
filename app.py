@@ -14,6 +14,7 @@ from requests_toolbelt.multipart.encoder import (
     MultipartEncoder,
     MultipartEncoderMonitor
 )
+from video_stream import video_bp
 
 DOWNLOAD_DIR = Path("/data/data/com.termux/files/home/storage/downloads/Transmission")
 MOVIES_FILE = Path(__file__).parent / "movies.json"
@@ -255,6 +256,7 @@ def process_mkv_files():
         
 app = Flask(__name__)
 app.secret_key = "replace-with-a-long-random-secret-key"
+app.register_blueprint(video_bp)
 
 @app.route("/", methods=["GET"])
 def welcome():
