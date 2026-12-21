@@ -839,10 +839,18 @@ def shaka_library(token):
                     // Shaka remains available for DASH/HLS content.
                     if (player) {
                         await player.unload();
+                        await player.detach();
+                        player = null;
                     }
-
+                    
                     video.src = playbackUrl;
                     video.load();
+                    
+                    setStatus("MP4 loaded. Press play.");
+                    
+                    video.play().catch(() => {
+                        setStatus("Ready. Press play to start.");
+                    });
 
                     setStatus("Video ready. Press play.");
 
