@@ -1,4 +1,3 @@
-
 #!/data/data/com.termux/files/usr/bin/bash
 
 set -e
@@ -6,9 +5,17 @@ set -e
 REPO_URL="https://github.com/kumarmanne1996/flask-cloudflare-health.git"
 PROJECT_DIR="$HOME/flask-cloudflare-health"
 
+FLASK_PORT=5000
+HEALTH_URL="http://127.0.0.1:${FLASK_PORT}/health"
+
 echo "=================================="
 echo " Flask + Cloudflare Health Server"
 echo "=================================="
+
+# Prevent Android from sleeping
+if command -v termux-wake-lock >/dev/null 2>&1; then
+    termux-wake-lock
+fi
 
 # Clone or update repository
 if [ ! -d "$PROJECT_DIR/.git" ]; then
@@ -33,7 +40,12 @@ command -v cloudflared >/dev/null || {
     exit 1
 }
 
-# Create virtual environment
+command -v curl >/dev/null || {
+    echo "curl is not installed"
+    exit 1
+}
+
+# Prepare Python environment
 echo "[2] Preparing Python environment..."
 
 if [ ! -d "venv" ]; then
@@ -42,7 +54,6 @@ fi
 
 source venv/bin/activate
 
-# Install dependencies
 pip install -r requirements.txt
 
 # Stop previous instances
@@ -67,40 +78,100 @@ sleep 2
 # Start Flask
 echo "[4] Starting Flask..."
 
-nohup python app.py > flask.log 2>&1 &
-echo $! > flask.pid
+nohup "$PROJECT_DIR/venv/bin/python" app.py \
+    > "$PROJECT_DIR/flask.log" 2>&1 &
 
-sleep 3
+echo $! > "$PROJECT_DIR/flask.pid"
 
 # Verify Flask
-if ! curl -fsS http://127.0.0.1:5000/health >/dev/null; then
+echo "Checking Flask health..."
+
+FLASK_READY=0
+
+for i in $(seq 1 20); do
+    if curl -fsS "$HEALTH_URL" >/dev/null 2>&1; then
+        FLASK_READY=1
+        break
+    fi
+    sleep 1
+done
+
+if [ "$FLASK_READY" -ne 1 ]; then
     echo "Flask startup failed!"
-    cat flask.log
+    cat "$PROJECT_DIR/flask.log"
     exit 1
 fi
 
-# Start Cloudflare Quick Tunnel
-echo "[5] Starting Cloudflare Tunnel..."
+echo "Flask is running."
 
-nohup cloudflared tunnel \
-    --url http://127.0.0.1:5000 \
-    > cloudflare.log 2>&1 &
+# Create Cloudflare supervisor
+echo "[5] Creating Cloudflare supervisor..."
 
-echo $! > cloudflare.pid
+cat > "$PROJECT_DIR/cloudflare-supervisor.sh" <<'SUPERVISOR'
+#!/data/data/com.termux/files/usr/bin/bash
 
-sleep 5
+PROJECT_DIR="$HOME/flask-cloudflare-health"
 
-# Display public URL
-TUNNEL_URL=$(grep -oE 'https://[-a-zA-Z0-9.]+\.trycloudflare\.com' cloudflare.log | head -n 1 || true)
+cd "$PROJECT_DIR"
+
+while true; do
+
+    echo "[$(date)] Starting Cloudflare Quick Tunnel using HTTP/2..." \
+        >> "$PROJECT_DIR/cloudflare.log"
+
+    cloudflared tunnel \
+        --protocol http2 \
+        --no-autoupdate \
+        --url http://127.0.0.1:5000 \
+        >> "$PROJECT_DIR/cloudflare.log" 2>&1
+
+    echo "[$(date)] Cloudflare exited. Restarting in 10 seconds..." \
+        >> "$PROJECT_DIR/cloudflare.log"
+
+    sleep 10
+
+done
+SUPERVISOR
+
+chmod +x "$PROJECT_DIR/cloudflare-supervisor.sh"
+
+# Start Cloudflare supervisor
+echo "[6] Starting Cloudflare Tunnel..."
+
+nohup "$PROJECT_DIR/cloudflare-supervisor.sh" \
+    > "$PROJECT_DIR/cloudflare-supervisor.log" 2>&1 &
+
+echo $! > "$PROJECT_DIR/cloudflare.pid"
+
+# Wait for Quick Tunnel URL
+echo "Waiting for Cloudflare public URL..."
+
+TUNNEL_URL=""
+
+for i in $(seq 1 30); do
+
+    TUNNEL_URL=$(grep -oE 'https://[-a-zA-Z0-9.]+\.trycloudflare\.com' \
+        "$PROJECT_DIR/cloudflare.log" | tail -n 1 || true)
+
+    if [ -n "$TUNNEL_URL" ]; then
+        break
+    fi
+
+    sleep 1
+done
 
 echo ""
 echo "=================================="
 echo " APPLICATION STARTED"
 echo "=================================="
-echo "Local URL:  http://127.0.0.1:5000/health"
+echo "Local URL:  $HEALTH_URL"
 echo "Public URL: ${TUNNEL_URL:-Check cloudflare.log}"
+echo ""
+echo "Flask PID:      $(cat "$PROJECT_DIR/flask.pid")"
+echo "Cloudflare PID: $(cat "$PROJECT_DIR/cloudflare.pid")"
 echo ""
 echo "Logs:"
 echo "Flask:      $PROJECT_DIR/flask.log"
 echo "Cloudflare: $PROJECT_DIR/cloudflare.log"
+echo "Supervisor: $PROJECT_DIR/cloudflare-supervisor.log"
 echo "=================================="
