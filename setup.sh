@@ -24,3 +24,15 @@ tail -f ~/flask-cloudflare-health/cloudflare.log
 #7.Monitor both logs simultaneously
 tail -f ~/flask-cloudflare-health/flask.log ~/flask-cloudflare-health/cloudflare.log
 
+
+
+
+
+# extra commands
+Task	Command
+Start everything	bash setup.sh
+Flask live logs	tail -f ~/flask-cloudflare-health/flask.log
+Cloudflare live logs	tail -f ~/flask-cloudflare-health/cloudflare.log
+Check Flask	curl http://127.0.0.1:5000/health
+Check processes	pgrep -af 'app.py\|cloudflared'
+
